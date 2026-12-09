@@ -20,7 +20,9 @@ O cartão vale quando a cor pedida aparece entre as cores lidas (a onça amarela
 - **3 · Lagoa Cristalina:** a sujeira da fábrica roubou as cores da lagoa e a fumaça cobre o sol. O sapo verde e a capivara marrom estão atrás dos juncos; o peixe azul e a cobra amarela, atrás das pedras. O Pato Sabido, de óculos, pede ajuda boiando na lagoa.
 - **4 · Aventura Marinha:** a poluição escureceu o fundo do mar. A baleia azul e a tartaruga verde estão atrás das pedras; o peixe laranja e o boto cor-de-rosa, entre as algas. O Senhor Polvo, de chapéu, pede ajuda em cima da pedra grande. O mar começa bem escuro, tudo ondula, sobem bolhas e a luz dança no fundo.
 
-**Nomes dos amigos (todos os cenários):** quando o último animal aparece e a narração final acaba, o foco vai para o primeiro animal (holofote e setinha em cima) e o cursor fica no campo **QUAL O NOME DESTE AMIGO?**. A criança escreve pelo teclado e aperta **OK** ou Enter; o nome vai para a placa e o foco passa para o próximo. Depois do último, o narrador apresenta todos ("O sapo verde se chama Lili!"). Os nomes são falados pela voz portuguesa do Windows, porque não dá para gravá-los antes.
+**Nomes dos amigos (todos os cenários):** após a narração final, o painel inferior mostra os 15 encaixes da mesa. Monte o nome com os blocos de letras da esquerda para a direita e aperte **OK**. O nome vai para a placa. Retire os blocos para começar o nome do próximo amigo. Depois do último, o narrador apresenta todos.
+
+O jogo procura o arquivo `blocks.txt` da mesa no caminho do Wine, em Documentos, em `C:/temp` ou em `/tmp`. Para apontar para outro arquivo (inclusive o do emulador), use `-- --blocks-file=C:/temp/blocks.txt`.
 
 Os cenários (história, animais, ajudante e posições) ficam em `godot/scenes/cenarios.gd`. A história aparece na abertura e é narrada.
 

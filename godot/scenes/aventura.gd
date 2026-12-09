@@ -74,15 +74,21 @@ var icones: Array[TextureRect] = []
 var placas: Array[PanelContainer] = []
 var nomes_placas: Array[Label] = []
 
-# Etapa final: as crianças dão um nome para cada amigo, um de cada vez, pelo teclado.
+# Etapa final: as crianças dão um nome para cada amigo com os blocos da mesa.
+const BlocosMesa = preload("res://godot/scenes/blocos_mesa.gd")
+var blocos_mesa := BlocosMesa.new()
+var posicoes_nome := PackedStringArray()
+var letras_nome: Array[Label] = []
+var aviso_blocos: Label
+var confirmar_blocos: Button
+var nome_montado := ""
+var aguardando_mesa_vazia := true
 var nomeando := false
 var indice_nome := 0
 var nomes_dados: Array[String] = []
 var frases_nomes: Dictionary = {} # frase falada -> índice do animal
 var painel_nome: PanelContainer
 var pergunta: Label
-var campo: LineEdit
-var atualizando_nome := false
 var seta: Node2D
 var pulo_seta: Tween
 
@@ -101,10 +107,14 @@ func _ready() -> void:
 	for argumento in OS.get_cmdline_user_args():
 		if argumento.begins_with("--pasta-json="):
 			pasta_json = argumento.trim_prefix("--pasta-json=")
+		elif argumento.begins_with("--blocks-file="):
+			blocos_mesa.caminho = argumento.trim_prefix("--blocks-file=")
 		elif argumento.begins_with("--cenario="):
 			Cenarios.escolhido = argumento.trim_prefix("--cenario=")
 		elif argumento == "--cores-livres":
 			Cenarios.cores_livres = true
+	add_child(blocos_mesa)
+	blocos_mesa.estado_lido.connect(atualizar_blocos_nome)
 	carregar_cenario()
 	preparar_audio()
 	montar_cenario()
@@ -492,6 +502,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		voltar_ao_menu()
 		return
+	if nomeando and indice_nome < total:
+		if evento.is_action_pressed("ui_accept") and not evento.is_echo() and not confirmar_blocos.disabled:
+			get_viewport().set_input_as_handled()
+			confirmar_nome()
+		return
 	if decidindo and evento is InputEventKey and evento.pressed and not evento.echo:
 		# Botão verde (Enter ou G) continua; botão vermelho (Backspace ou R) tenta de novo.
 		if evento.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_G]:
@@ -800,60 +815,50 @@ func sem_acento(texto: String) -> String:
 
 func montar_nomes(tela: CanvasLayer) -> void:
 	painel_nome = painel(Color("#fff8e9"), Color("#f2b632"))
-	painel_nome.position = Vector2(176, 542)
-	painel_nome.size = Vector2(800, 96)
+	painel_nome.position = Vector2(76, 506)
+	painel_nome.size = Vector2(1000, 132)
 	painel_nome.hide()
 	tela.add_child(painel_nome)
 	var coluna := VBoxContainer.new()
 	coluna.add_theme_constant_override("separation", 6)
 	painel_nome.add_child(coluna)
 	pergunta = rotulo("Qual o nome deste amigo?", 20, Color("#5b3f8c"))
+	pergunta.autowrap_mode = TextServer.AUTOWRAP_OFF
 	pergunta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	coluna.add_child(pergunta)
 	var linha := HBoxContainer.new()
 	linha.add_theme_constant_override("separation", 12)
 	coluna.add_child(linha)
-	campo = LineEdit.new()
-	campo.placeholder_text = "ESCREVA O NOME AQUI"
-	campo.max_length = 18
-	# Enter confirma mas o cursor continua no campo, pronto para o próximo nome.
-	campo.keep_editing_on_text_submit = true
-	campo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	campo.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	campo.add_theme_font_size_override("font_size", 26)
-	campo.add_theme_color_override("font_color", Color("#302c35"))
-	campo.add_theme_color_override("font_placeholder_color", Color("#b5aa98"))
-	campo.add_theme_color_override("caret_color", Color("#5b3f8c"))
-	for estado in ["normal", "focus"]:
-		var e := StyleBoxFlat.new()
-		e.bg_color = Color.WHITE
-		e.border_color = Color("#7b5fc7") if estado == "focus" else Color("#dccb9e")
-		e.set_border_width_all(3)
-		e.set_corner_radius_all(12)
-		e.content_margin_left = 12
-		e.content_margin_right = 12
-		campo.add_theme_stylebox_override(estado, e)
-	# Mantém o texto da interface em maiúsculas. A guarda evita reentrada no
-	# próprio sinal text_changed, que causava problemas de cursor e digitação.
-	campo.text_changed.connect(func(texto: String):
-		if atualizando_nome:
-			return
-		var maiusculo := texto.to_upper()
-		if texto == maiusculo:
-			return
-		var cursor := campo.caret_column
-		atualizando_nome = true
-		campo.text = maiusculo
-		campo.caret_column = mini(cursor, campo.text.length())
-		atualizando_nome = false
-	)
-	campo.text_submitted.connect(func(_texto: String): confirmar_nome())
-	linha.add_child(campo)
-	var ok := botao("OK", Color("#4caf50"), 24)
-	ok.custom_minimum_size = Vector2(110, 0)
-	ok.focus_mode = Control.FOCUS_NONE # o cursor continua no campo
-	ok.pressed.connect(confirmar_nome)
-	linha.add_child(ok)
+	var trilho := HBoxContainer.new()
+	trilho.add_theme_constant_override("separation", 5)
+	trilho.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	linha.add_child(trilho)
+	for i in range(BlocosMesa.TOTAL_POSICOES):
+		var encaixe := painel(Color("#f6ebd7"), Color("#dccb9e"))
+		var estilo: StyleBoxFlat = encaixe.get_theme_stylebox("panel")
+		estilo.content_margin_left = 4
+		estilo.content_margin_right = 4
+		estilo.set_corner_radius_all(8)
+		estilo.shadow_size = 0
+		encaixe.custom_minimum_size = Vector2(0, 46)
+		encaixe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		trilho.add_child(encaixe)
+		var letra := rotulo("", 24, Color.WHITE)
+		letra.autowrap_mode = TextServer.AUTOWRAP_OFF
+		letra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		letra.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		encaixe.add_child(letra)
+		letras_nome.append(letra)
+	confirmar_blocos = botao("OK", Color("#4caf50"), 24)
+	confirmar_blocos.custom_minimum_size = Vector2(92, 0)
+	confirmar_blocos.focus_mode = Control.FOCUS_NONE
+	confirmar_blocos.disabled = true
+	confirmar_blocos.pressed.connect(confirmar_nome)
+	linha.add_child(confirmar_blocos)
+	aviso_blocos = rotulo("", 17, Color("#5b3f8c"))
+	aviso_blocos.autowrap_mode = TextServer.AUTOWRAP_OFF
+	aviso_blocos.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coluna.add_child(aviso_blocos)
 
 	# Setinha amarela que pula em cima do amigo da vez.
 	seta = Node2D.new()
@@ -887,17 +892,16 @@ func preparar_nomes() -> void:
 	painel_nome.show()
 	painel_nome.modulate.a = 0.0
 	create_tween().tween_property(painel_nome, "modulate:a", 1.0, 0.4)
-	narrador.falar(["nomes_inicio"])
+	narrador.falar([Narrador.FRASE + narrador.texto("nomes_inicio_blocos")])
 	focar_animal(0)
+	blocos_mesa.iniciar()
 
-## Coloca o foco no amigo i: holofote, setinha em cima, placa em destaque e o cursor no campo.
+## Coloca o foco no amigo i: holofote, setinha em cima, placa em destaque.
 func focar_animal(i: int) -> void:
 	for j in range(total):
 		animais[nomes[j]].em_destaque = j == i
 	destacar_placa(i)
 	pergunta.text = "Qual o nome deste amigo? (%s)" % rotulos[i]
-	campo.text = ""
-	escrever()
 	var animal: Node2D = animais[nomes[i]]
 	var topo: float = animal.global_position.y + animal.topo() - 12.0
 	if pulo_seta and pulo_seta.is_valid():
@@ -922,20 +926,45 @@ func destacar_placa(i: int) -> void:
 		var estilo: StyleBoxFlat = placas[j].get_theme_stylebox("panel")
 		estilo.border_color = Color("#f2b632") if vez else Color("#79c968")
 
+func atualizar_blocos_nome(posicoes: PackedStringArray) -> void:
+	posicoes_nome = posicoes
+	nome_montado = ""
+	var conectado := not posicoes.is_empty()
+	var mesa_vazia := conectado
+	var bloco_invalido := false
+	for i in range(letras_nome.size()):
+		var codigo := posicoes[i] if conectado else "0"
+		var ocupado := codigo != "0"
+		var letra := str(BlocosMesa.LETRAS.get(codigo, "?" if ocupado else ""))
+		var estilo: StyleBoxFlat = letras_nome[i].get_parent().get_theme_stylebox("panel")
+		estilo.bg_color = Color("#b73140") if ocupado else Color("#f6ebd7")
+		letras_nome[i].text = letra
+		mesa_vazia = mesa_vazia and not ocupado
+		bloco_invalido = bloco_invalido or letra == "?"
+		if letra != "?":
+			nome_montado += letra
+	if mesa_vazia:
+		aguardando_mesa_vazia = false
+
+	var tem_letra := not nome_montado.replace("-", "").is_empty()
+	confirmar_blocos.disabled = not conectado or aguardando_mesa_vazia or bloco_invalido or not tem_letra
+	if not conectado:
+		aviso_blocos.text = "Aguardando a leitura dos blocos da mesa…"
+	elif aguardando_mesa_vazia:
+		aviso_blocos.text = "Esvazie os encaixes da mesa para começar."
+	elif bloco_invalido:
+		aviso_blocos.text = "Use os blocos de letras para montar o nome."
+	else:
+		aviso_blocos.text = "Monte o nome da esquerda para a direita e aperte OK."
+
 func confirmar_nome() -> void:
-	if not nomeando or indice_nome >= total:
+	if not nomeando or indice_nome >= total or confirmar_blocos.disabled:
 		return
-	# Não alteramos o LineEdit a cada tecla: isso quebra acentos, composição
-	# de teclado e a posição do cursor. A normalização acontece somente aqui.
-	var nome_dado := normalizar_nome(campo.text)
-	print("[NOME] campo=%s | normalizado=%s | indice=%d" % [campo.text, nome_dado, indice_nome])
-	if nome_dado.is_empty():
-		# Ainda sem nome: o painel balança e o cursor volta para o campo.
-		var tw := create_tween()
-		for passo in [12.0, -10.0, 6.0, 0.0]:
-			tw.tween_property(painel_nome, "position:x", 176.0 + passo, 0.06)
-		escrever()
+	if not blocos_mesa.corresponde(posicoes_nome):
+		confirmar_blocos.disabled = true
+		aviso_blocos.text = "Aguardando a atualização dos blocos…"
 		return
+	var nome_dado := normalizar_nome(nome_montado)
 	nomes_dados.append(nome_dado)
 	nomes_placas[indice_nome].text = nome_exibicao(nome_dado)
 	narrador.preparar_frase(frase_nome(indice_nome)) # já vai gerando a voz da apresentação
@@ -945,12 +974,15 @@ func confirmar_nome() -> void:
 	if indice_nome < total:
 		narrador.falar(["nomes_proximo"])
 		focar_animal(indice_nome)
+		aguardando_mesa_vazia = true
+		atualizar_blocos_nome(posicoes_nome)
 	else:
 		apresentar_nomes()
 
 ## Todos têm nome: o narrador apresenta cada amigo pelo nome que as crianças escolheram.
 func apresentar_nomes() -> void:
-	campo.release_focus()
+	blocos_mesa.parar()
+	confirmar_blocos.disabled = true
 	if pulo_seta and pulo_seta.is_valid():
 		pulo_seta.kill()
 	seta.hide()
@@ -974,12 +1006,6 @@ func apresentar_nomes() -> void:
 		animais[nomes[j]].em_destaque = false
 	destacar_placa(-1)
 
-## Foco no campo já em modo de edição (o Godot sai da edição ao apertar Enter).
-func escrever() -> void:
-	campo.grab_focus()
-	campo.edit()
-	campo.caret_column = campo.text.length()
-
 ## "A capivara se chama Luna!" para o amigo i.
 func frase_nome(i: int) -> String:
 	var quem: String = pedidos[i]
@@ -993,7 +1019,7 @@ func normalizar_nome(valor: String) -> String:
 	for caractere in " ".join(partes):
 		# Números e símbolos não fazem parte de um nome narrado; removê-los
 		# evita que o TTS leia sequências como números grudados.
-		if caractere.is_valid_identifier() or caractere in " áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ":
+		if caractere.is_valid_identifier() or caractere in " -áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ":
 			limpo += caractere
 	partes = limpo.strip_edges().split(" ", false)
 	return " ".join(partes).substr(0, 18)

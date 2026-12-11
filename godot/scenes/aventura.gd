@@ -69,6 +69,7 @@ var legenda: Label
 var painel_legenda: PanelContainer
 var controles_aventura: HBoxContainer
 var introducao: Control
+var rolagem_introducao: ScrollContainer
 var paragrafos: Dictionary = {}
 var icones: Array[TextureRect] = []
 var placas: Array[PanelContainer] = []
@@ -383,8 +384,11 @@ func montar_introducao(tela: CanvasLayer) -> void:
 	escuro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	introducao.add_child(escuro)
 	var caixa := painel()
-	caixa.position = Vector2(176, 92)
-	caixa.size = Vector2(800, 440)
+	var viewport := get_viewport_rect().size
+	var largura := minf(800.0, viewport.x - 24.0)
+	var altura := minf(560.0, viewport.y - 24.0)
+	caixa.position = Vector2((viewport.x - largura) / 2.0, (viewport.y - altura) / 2.0)
+	caixa.size = Vector2(largura, altura)
 	introducao.add_child(caixa)
 	var margem := MarginContainer.new()
 	for lado in ["left", "right", "top", "bottom"]:
@@ -399,18 +403,26 @@ func montar_introducao(tela: CanvasLayer) -> void:
 	var modo := rotulo("Pintura com cores livres" if Cenarios.cores_livres else "Pintura com cores predefinidas", 18, Color("#e0569b") if Cenarios.cores_livres else Color("#3f8a3a"))
 	modo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	coluna.add_child(modo)
+	rolagem_introducao = ScrollContainer.new()
+	rolagem_introducao.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rolagem_introducao.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rolagem_introducao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coluna.add_child(rolagem_introducao)
+	var textos_intro := VBoxContainer.new()
+	textos_intro.add_theme_constant_override("separation", 14)
+	textos_intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rolagem_introducao.add_child(textos_intro)
 	intro = []
 	for chave in cenario["intro"]:
 		intro.append(narrador.versao(chave))
 	for chave in intro:
 		var p := rotulo(narrador.texto(chave), 20)
 		p.modulate.a = 0.45
-		coluna.add_child(p)
+		textos_intro.add_child(p)
 		paragrafos[chave] = p
 	var botoes := HBoxContainer.new()
 	botoes.alignment = BoxContainer.ALIGNMENT_CENTER
 	botoes.add_theme_constant_override("separation", 16)
-	botoes.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	coluna.add_child(botoes)
 	var repetir := botao("Ouvir a história", Color("#7b5fc7"), 20)
 	repetir.pressed.connect(func(): narrador.falar(intro))
@@ -489,6 +501,8 @@ func _ao_narrar(chave: String, texto: String) -> void:
 			animais[nomes[j]].em_destaque = j == i
 		animais[nomes[i]].festejar(0.0)
 		destacar_placa(i)
+	if paragrafos.has(chave) and rolagem_introducao:
+		rolagem_introducao.ensure_control_visible(paragrafos[chave])
 
 func _ao_terminar_fala() -> void:
 	if iniciada and etapa < total and not animando and not cutucados.has(etapa):

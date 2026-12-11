@@ -20,8 +20,12 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	float k = texture(regioes, UV).r;
-	vec3 cor = k < 0.17 ? cor0.rgb : (k < 0.5 ? cor1.rgb : (k < 0.83 ? cor2.rgb : vec3(1.0)));
-	vec3 rgb = c.rgb * cor;
+	// A máscara usa três regiões de pintura. Branco na máscara também é uma
+	// região pintável; somente os contornos pretos da arte ficam preservados.
+	vec3 cor = k < 0.17 ? cor0.rgb : (k < 0.5 ? cor1.rgb : cor2.rgb);
+	float luminosidade = max(c.r, max(c.g, c.b));
+	float pintavel = step(0.08, luminosidade);
+	vec3 rgb = mix(c.rgb, c.rgb * cor, pintavel);
 
 	vec2 p = UV - centro;
 	float d = length(p) / 0.72;

@@ -93,6 +93,50 @@ python tools/gerar_narracao.py --voz pt-BR-ThalitaMultilingualNeural --velocidad
 
 Depois de gerar, abra o projeto no Godot para importar os áudios. Se faltar algum `.mp3`, a fala usa a melhor voz portuguesa do Windows.
 
-Os nomes que as crianças dão aos amigos não podem ser gravados antes. Por isso, assim que cada nome é confirmado, o jogo chama `tools/falar_frase.py` em segundo plano e gera a frase ("A capivara se chama Luna!") com a mesma voz. Os áudios ficam em cache em `user://frases/`. Isso precisa de Python, `edge-tts` e internet na máquina; sem eles, ou no jogo exportado (que não leva a pasta `tools`), os nomes saem pela voz do Windows.
+Os nomes que as crianças dão aos amigos são gerados dinamicamente pelo Tiny-Voca PT-BR. O modelo é executado localmente, sem Python e sem internet. As frases dinâmicas usam a voz feminina `F`; as falas fixas continuam usando os MP3 gravados.
+
+## Exportação Linux com Tiny-Voca
+
+O preset `Linux` em `export_presets.cfg` já inclui o modelo no filtro de exportação. Como o ONNX Loader nativo precisa abrir o modelo como arquivo do sistema, o modelo também deve ser copiado para a mesma pasta do executável após a exportação.
+
+Execute na raiz do projeto:
+
+```bash
+mkdir -p build
+
+godot --headless \
+  --path . \
+  --export-release Linux \
+  build/a-magia-das-cores.x86_64
+
+cp godot/assets/tts/tiny-voca/tiny-voca-ptbr.bin \
+  build/tiny-voca-ptbr.bin
+
+chmod +x build/a-magia-das-cores.x86_64
+```
+
+A distribuição Linux precisa conter, na mesma pasta:
+
+```text
+a-magia-das-cores.x86_64
+tiny-voca-ptbr.bin
+libonnx_loader.linux.template_release.x86_64.so
+libonnxruntime.so.1
+```
+
+Para executar:
+
+```bash
+cd build
+./a-magia-das-cores.x86_64
+```
+
+Para verificar a inicialização e a rota de áudio:
+
+```bash
+./a-magia-das-cores.x86_64 --verbose
+```
+
+O log deve conter `tiny-voca offline pronto para frases dinamicas` e, ao falar uma frase com nome, `rota=tiny-voca-offline`. Se aparecer `model not found` ou `rota=spd-say`, o arquivo `tiny-voca-ptbr.bin` não está ao lado do executável ou a exportação foi feita com outro preset.
 
 Os efeitos sonoros (`magia`, `sopro`, `vento` e `pop`) são sintetizados por `tools/gerar_efeitos.py`.

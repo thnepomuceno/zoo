@@ -1,4 +1,5 @@
 extends Node
+const TinyVoca = preload("res://godot/scripts/tiny_voca_tts.gd")
 ## Narrador: toca as falas gravadas (voz neural) em fila, emitindo a legenda de cada uma.
 ## Sem o .mp3, usa a voz portuguesa do sistema; sem voz nenhuma, só mostra a legenda.
 ## Frases livres (como os nomes que as crianças escreveram) entram na fila com FRASE na frente.
@@ -31,6 +32,7 @@ var _frases: Dictionary = {} # frase -> caminho do .mp3 gerado
 var _gerando: Dictionary = {} # frase -> id da tarefa
 var _sem_neural := false
 var _tarefa_spd := -1
+var _tiny_voca: TinyVoca
 
 func _ready() -> void:
 	var json := JSON.new()
@@ -40,6 +42,11 @@ func _ready() -> void:
 	player.volume_db = 2.0
 	add_child(player)
 	player.finished.connect(_proxima)
+	_tiny_voca = TinyVoca.new()
+	if not _tiny_voca.inicializar():
+		_tiny_voca = null
+	else:
+		registrar_evento("[TTS] tiny-voca offline pronto para frases dinamicas")
 	voz_sistema = _melhor_voz()
 	registrar_evento("voz selecionada=%s | vozes pt=%s" % [voz_sistema, str(DisplayServer.tts_get_voices())])
 	if not voz_sistema.is_empty():
@@ -110,6 +117,13 @@ func _proxima() -> void:
 	# sistema. Assim não reutilizamos MP3 cacheado com texto antigo ou uma
 	# geração neural incompleta, que pode juntar/levar números indevidos.
 	if chave.begins_with(FRASE):
+		if _tiny_voca:
+			var audio_tiny := _tiny_voca.gerar_nome(frase, 1.0)
+			if audio_tiny:
+				registrar_tts(chave, frase, "tiny-voca-offline")
+				player.stream = audio_tiny
+				player.play()
+				return
 		var id := _id_fala
 		registrar_tts(chave, frase, "spd-say-tentativa")
 		_tarefa_spd = WorkerThreadPool.add_task(func():

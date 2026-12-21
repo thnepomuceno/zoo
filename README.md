@@ -99,6 +99,15 @@ Os nomes que as crianças dão aos amigos são gerados dinamicamente pelo Tiny-V
 
 O preset `Linux` em `export_presets.cfg` já inclui o modelo no filtro de exportação. Como o ONNX Loader nativo precisa abrir o modelo como arquivo do sistema, o modelo também deve ser copiado para a mesma pasta do executável após a exportação.
 
+O procedimento pode ser executado pelo script portátil `export_linux.sh`, sem alterar caminhos locais:
+
+```bash
+chmod +x export_linux.sh
+./export_linux.sh
+```
+
+O script cria a pasta `build/` na raiz do projeto.
+
 Execute na raiz do projeto:
 
 ```bash

@@ -802,18 +802,14 @@ func processar_animais(desenhos: Array) -> void:
 		if cores.is_empty():
 			continue
 		if pintados.has(nome):
-			# Repintou um amigo que já tinha cor: nova explosão, mais rápida.
-			if pintados[nome] != cores and not animais[nome].animando:
-				pintados[nome] = cores
-				var i := nomes.find(nome)
-				if not cor_certa(i, cores):
-					marcar_cor_trocada(i)
-				var lista: Array = []
-				for c in cores:
-					lista.append(Color(CORES[c]))
-				magia.play()
-				animais[nome].colorir(lista, true)
+			# A primeira cor confirmada fica fixa durante toda esta rodada.
+			# Leituras posteriores do mesmo animal são ignoradas.
+			continue
 		else:
+			# Se já existe uma leitura aguardando processamento, preserva a
+			# primeira cor recebida em vez de substituí-la pela leitura seguinte.
+			if pendentes.has(nome):
+				continue
 			var recusado: Dictionary = recusados.get(nome, {})
 			if recusado.get("cores", []) == cores and Time.get_ticks_msec() < recusado["ate"]:
 				continue # o mesmo cartão recusado ainda na frente da câmera
